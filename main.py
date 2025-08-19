@@ -13,13 +13,15 @@ from datetime import datetime, timedelta
 # Add the current directory to the Python path
 sys.path.append(os.path.dirname(__file__))
 
-from modules import get_messages_by_date_range, convert_outlook_message_to_dict
+from modules import (get_messages_by_date_range, convert_outlook_message_to_dict,
+                   get_message_ids_by_date_range, get_messages_by_ids)
+from tqdm import tqdm
 from data.email_file_manager import EmailFileManager
 from data.embedding_file_manager import EmbeddingFileManager
 from ollama_integration import OllamaEmbeddingService
 from config.config_manager import ConfigManager
 
-def extract_and_store_emails(date_start=None, date_end=None, folder_index=6):
+def extract_and_store_emails(date_start=None, date_end=None, folder_index=6, overwrite: bool = False):
     """
     Extract emails from Outlook and store them in the local file system.
     
@@ -31,37 +33,64 @@ def extract_and_store_emails(date_start=None, date_end=None, folder_index=6):
     Returns:
         int: Number of emails processed
     """
-    # Set default dates if not provided
+    # Set default start date if not provided; keep end date open-ended when not specified
     if not date_start:
         date_start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    if not date_end:
-        date_end = datetime.now().strftime("%Y-%m-%d")
-        
-    print(f"Extracting emails from {date_start} to {date_end}...")
+    # If date_end is None/empty, we'll extract up to the latest (no upper bound)
+    end_desc = date_end if date_end else "latest"
+    print(f"Extracting emails from {date_start} to {end_desc}...")
     
     # Get messages from Outlook
     try:
-        messages = get_messages_by_date_range(date_start, date_end, folder_index)
-        print(f"Found {len(messages)} messages in date range")
+        # If we're not overwriting, we should load existing email IDs first to avoid re-processing
+        email_manager = EmailFileManager()
+        existing_ids = set()
+        if not overwrite:
+            existing = email_manager.load_emails()
+            existing_ids = {e.get("id") for e in existing if e.get("id")}
+            print(f"Found {len(existing_ids)} existing emails in storage")
+            
+        # Get message IDs first to filter efficiently
+        message_ids = get_message_ids_by_date_range(date_start, date_end, folder_index)
+        print(f"Found {len(message_ids)} messages in date range")
+        
+        # If not overwriting, filter out messages we already have
+        if not overwrite and existing_ids:
+            new_ids = [msg_id for msg_id in message_ids if msg_id not in existing_ids]
+            print(f"Filtering to {len(new_ids)} new messages (skipping {len(message_ids) - len(new_ids)} existing)")
+            # Get only the messages we need
+            messages = get_messages_by_ids(new_ids, folder_index)
+        else:
+            # Get all messages in range (overwrite mode or no existing emails)
+            messages = get_messages_by_date_range(date_start, date_end, folder_index)
     except Exception as e:
-        print(f"Error extracting emails from Outlook: {e}")
+        print(f"Error extracting emails from Outlook: {str(e)}")
         return 0
         
     # Convert messages to dictionary format
-    emails = []
-    for message in messages:
+    converted_emails = []
+    for message in tqdm(messages, desc="Converting emails", unit="msg"):
         email_dict = convert_outlook_message_to_dict(message)
         if email_dict:
-            emails.append(email_dict)
+            converted_emails.append(email_dict)
             
-    print(f"Converted {len(emails)} messages to dictionary format")
+    print(f"Converted {len(converted_emails)} messages to dictionary format")
     
-    # Save emails to file storage
-    email_manager = EmailFileManager()
-    email_manager.save_emails(emails)
-    print(f"Saved {len(emails)} emails to file storage")
+    # Save emails to file storage with incremental behavior
+    # email_manager already initialized above
+    if overwrite:
+        email_manager.save_emails(converted_emails)
+        print(f"Saved {len(converted_emails)} emails to file storage (overwrite)")
+    else:
+        existing = email_manager.load_emails()
+        existing_ids = {e.get("id") for e in existing if e.get("id")}
+        new_emails = [e for e in converted_emails if e.get("id") not in existing_ids]
+        combined = existing + new_emails
+        email_manager.save_emails(combined)
+        print(f"Added {len(new_emails)} new emails (skipped {len(converted_emails) - len(new_emails)} existing)")
+        print(f"Saved total {len(combined)} emails to file storage")
     
-    return len(emails)
+    return len(converted_emails)
 
 def generate_and_store_embeddings(model_name=None, prefix="", suffix=""):
     """
@@ -115,7 +144,7 @@ def generate_and_store_embeddings(model_name=None, prefix="", suffix=""):
     embedding_manager = EmbeddingFileManager()
     generated_count = 0
     
-    for i, email in enumerate(emails):
+    for i, email in enumerate(tqdm(emails, desc="Generating embeddings", unit="email")):
         email_id = email.get("id")
         if not email_id:
             continue
@@ -261,6 +290,8 @@ def main():
                        help="Suffix to add to text for embedding")
     parser.add_argument("--top-k", type=int, default=10, 
                        help="Number of search results to return (default: 10)")
+    parser.add_argument("--overwrite", action="store_true",
+                       help="Overwrite existing stored emails instead of incremental add")
     
     args = parser.parse_args()
     
@@ -275,7 +306,7 @@ def main():
     
     # Execute requested actions
     if args.extract:
-        extract_and_store_emails(args.start_date, args.end_date)
+        extract_and_store_emails(args.start_date, args.end_date, overwrite=args.overwrite)
         
     if args.embed:
         generate_and_store_embeddings(args.model, args.prefix, args.suffix)

@@ -372,8 +372,8 @@
         }
 
         function displayEmailTable(emails) {
-            // Sort by received_time desc (assuming ISO format or sortable string)
-            emails.sort((a, b) => (b.received_time || '').localeCompare(a.received_time || ''));
+            // Sort by raw_received_time desc (using the original ISO format time for sorting)
+            emails.sort((a, b) => (b.raw_received_time || '').localeCompare(a.raw_received_time || ''));
         let html = `<table class="table table-hover email-table align-middle">
                 <thead class="table-light"><tr>
                     <th scope="col">Subject</th>
@@ -416,7 +416,7 @@
                         document.getElementById('email-detail').innerHTML = `
                             <h3>${escapeHtml(email.subject)}</h3>
                             <div><b>From:</b> ${escapeHtml(email.sender_name)} &lt;${escapeHtml(email.sender_email)}&gt;</div>
-                            <div><b>Received:</b> ${escapeHtml(email.received_time)}</div>
+                            <div><b>Received:</b> ${escapeHtml(email.formatted_received_time || email.received_time)}</div>
                             <div style='margin:12px 0;'><b>Content:</b><br><div style='white-space:pre-wrap;'>${escapeHtml(email.content)}</div></div>
                             ${email.attachments && email.attachments.length > 0 ? `<div><b>Attachments:</b> ${escapeHtml(email.attachments.join(', '))}</div>` : ''}
                         `;

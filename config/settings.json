@@ -22,7 +22,7 @@
     "results_per_page": 20
   },
   "user_preferences": {
-    "last_search_query": "from: Suresh",
+    "last_search_query": "has:attachment ",
     "last_date_start": "",
     "last_date_end": "",
     "last_prefix": "",

@@ -1,6 +1,8 @@
 from flask import Flask, render_template, request, jsonify
 import os
 import sys
+import datetime
+from datetime import datetime, timezone
 
 # Add the current directory to the Python path
 sys.path.append(os.path.dirname(__file__))
@@ -17,6 +19,37 @@ email_manager = None
 embedding_manager = None
 ollama_service = None
 config_manager = None
+
+def format_received_time(timestamp_str):
+    """
+    Format the received time as HH:MM if within 24 hours, or YY-MM-DD otherwise
+    
+    Args:
+        timestamp_str (str): ISO-format timestamp string
+        
+    Returns:
+        str: Formatted time string
+    """
+    try:
+        # Parse the ISO format timestamp
+        timestamp = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+        
+        # Get current time in UTC
+        now = datetime.now(timezone.utc)
+        
+        # Calculate time difference in hours
+        time_diff = (now - timestamp).total_seconds() / 3600
+        
+        # Check if the timestamp is within 24 hours
+        if time_diff < 24:
+            # Format as HH:MM
+            return timestamp.strftime('%H:%M')
+        else:
+            # Format as YY-MM-DD
+            return timestamp.strftime('%y-%m-%d')
+    except (ValueError, TypeError, AttributeError):
+        # Return the original string if parsing fails
+        return timestamp_str
 
 def initialize_services():
     """Initialize all services"""
@@ -107,7 +140,8 @@ def search():
                 "id": email.get("id", ""),
                 "subject": email.get("subject", "No Subject"),
                 "sender": f"{email.get('sender_name', 'Unknown')} <{email.get('sender_email', 'Unknown')}>",
-                "received_time": email.get("received_time", "Unknown"),
+                "received_time": format_received_time(email.get("received_time", "Unknown")),
+                "raw_received_time": email.get("received_time", "Unknown"),  # Keep original for sorting
                 "content_preview": email.get("content", "")[:200] + "..." if len(email.get("content", "")) > 200 else email.get("content", ""),
                 "similarity": round(result["similarity"], 4),
                 "attachments": email.get("attachments", [])
@@ -139,7 +173,8 @@ def list_emails():
                 "sender": f"{email.get('sender_name', 'Unknown')} <{email.get('sender_email', 'Unknown')}>",
                 "sender_name": email.get('sender_name', 'Unknown'),
                 "sender_email": email.get('sender_email', 'Unknown'),
-                "received_time": email.get("received_time", "Unknown"),
+                "received_time": format_received_time(email.get("received_time", "Unknown")),
+                "raw_received_time": email.get("received_time", "Unknown"),  # Keep original for sorting
                 "content_preview": email.get("content", "")[:100] + "..." if len(email.get("content", "")) > 100 else email.get("content", ""),
                 "content": email.get("content", ""),
                 "attachments": email.get("attachments", [])
@@ -159,6 +194,10 @@ def get_email(email_id):
         email = email_manager.get_email_by_id(email_id)
         if not email:
             return jsonify({'error': 'Email not found'}), 404
+        
+        # Add formatted received time to the email object
+        if "received_time" in email:
+            email["formatted_received_time"] = format_received_time(email["received_time"])
             
         return jsonify({'email': email})
         

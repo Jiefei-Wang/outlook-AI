@@ -43,10 +43,20 @@ email_search_system/
 
 ### Extract Emails
 
-Extract emails from Outlook and store them locally:
+Extract emails from Outlook and store them locally (omit --end-date to extract everything up to now):
 
 ```bash
-python main.py --extract --start-date 2025-08-01 --end-date 2025-08-19
+# Up to a specific end date
+python main.py --extract --start-date 2025-01-01 --end-date 2025-08-19
+
+# Open-ended: up to the latest
+python main.py --extract --start-date 2025-01-01
+
+# Incremental (default): only new emails are added
+python main.py --extract --start-date 2025-01-01
+
+# Overwrite: replace existing stored emails with the newly extracted set
+python main.py --extract --start-date 2025-01-01 --overwrite
 ```
 
 ### Generate Embeddings

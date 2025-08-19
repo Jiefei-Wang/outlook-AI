@@ -9,3 +9,4 @@ flask>=2.0.0
 
 # Optional dependencies for development
 pytest>=6.2.4
+tqdm>=4.66.1
