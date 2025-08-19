@@ -242,7 +242,7 @@
                 <span class="search-icon">🔍</span>
                 <input type="text" id="query" name="query" required placeholder="Search emails, e.g. from:alice subject:invoice..." value="{{ user_prefs.last_search_query }}">
             </div>
-            <div class="search-tip">Tip: Use <b>from:</b> or <b>subject:</b> for precise search (e.g. <i>from:alice</i> or <i>subject:invoice</i>).</div>
+            <div class="search-tip">Tip: Use <b>from:</b>, <b>to:</b>, or <b>has:attachment</b> for filtered search. You can combine filters (e.g. <i>from:john to:sarah has:attachment</i>). Names can be partial for fuzzy matching.</div>
             <div class="row-flex">
                 <div class="date-picker">
                     <span class="calendar-icon">📅</span>
@@ -260,9 +260,9 @@
                 </select>
             </div>
             <div class="quick-filters">
-                <button type="button" class="quick-filter-btn" data-filter="has:attachment">has:attachment</button>
-                <button type="button" class="quick-filter-btn" data-filter="is:unread">is:unread</button>
-                <button type="button" class="quick-filter-btn" data-filter="older_than:1y">older_than:1y</button>
+                <button type="button" class="quick-filter-btn" data-filter="has:attachment" title="Find emails with attachments">has:attachment</button>
+                <button type="button" class="quick-filter-btn" data-filter="from:" title="Search from a specific sender">from:</button>
+                <button type="button" class="quick-filter-btn" data-filter="to:" title="Search for a specific recipient">to:</button>
             </div>
             <button type="button" class="advanced-toggle" id="toggle-advanced">Advanced &#9660;</button>
             <div class="advanced-section" id="advanced-section">
@@ -320,11 +320,32 @@
                 btn.addEventListener('click', function() {
                     const filter = this.getAttribute('data-filter');
                     const queryInput = document.getElementById('query');
-                    if (!queryInput.value.includes(filter)) {
-                        if (queryInput.value && !queryInput.value.endsWith(' ')) queryInput.value += ' ';
-                        queryInput.value += filter + ' ';
+                    
+                    // Special handling for from: and to: which need user input
+                    if (filter === "from:" || filter === "to:") {
+                        // Add the filter if it doesn't exist yet
+                        if (!queryInput.value.includes(filter)) {
+                            if (queryInput.value && !queryInput.value.endsWith(' ')) queryInput.value += ' ';
+                            queryInput.value += filter;
+                        }
+                        // Position cursor right after the filter for the user to type a name
+                        const cursorPos = queryInput.value.lastIndexOf(filter) + filter.length;
                         queryInput.focus();
+                        queryInput.setSelectionRange(cursorPos, cursorPos);
+                    } else {
+                        // For other filters like has:attachment
+                        if (!queryInput.value.includes(filter)) {
+                            if (queryInput.value && !queryInput.value.endsWith(' ')) queryInput.value += ' ';
+                            queryInput.value += filter + ' ';
+                            queryInput.focus();
+                        }
                     }
+                    
+                    // Add visual feedback by briefly highlighting the button
+                    this.style.backgroundColor = '#a0c0ff';
+                    setTimeout(() => {
+                        this.style.backgroundColor = '';
+                    }, 300);
                 });
             });
             // Advanced toggle
@@ -417,8 +438,8 @@
                             <h3>${escapeHtml(email.subject)}</h3>
                             <div><b>From:</b> ${escapeHtml(email.sender_name)} &lt;${escapeHtml(email.sender_email)}&gt;</div>
                             <div><b>Received:</b> ${escapeHtml(email.formatted_received_time || email.received_time)}</div>
-                            <div style='margin:12px 0;'><b>Content:</b><br><div style='white-space:pre-wrap;'>${escapeHtml(email.content)}</div></div>
                             ${email.attachments && email.attachments.length > 0 ? `<div><b>Attachments:</b> ${escapeHtml(email.attachments.join(', '))}</div>` : ''}
+                            <div style='margin:12px 0;'><b>Content:</b><br><div style='white-space:pre-wrap;'>${escapeHtml(email.content)}</div></div>
                         `;
                     }
                     const modalEl = document.getElementById('emailModal');
