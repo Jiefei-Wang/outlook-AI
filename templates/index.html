@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Embedding Search</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* Modern look and feel */
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f3f6fa;
+            margin: 0;
+            min-height: 100vh;
+        }
+        .main-card {
+            background: #fff;
+            border-radius: 22px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            max-width: 760px;
+            margin: 48px auto 24px auto;
+            padding: 28px 28px 16px 28px;
+        }
+        .search-bar-wrap {
+            display: flex;
+            align-items: center;
+            background: #f7f9fc;
+            border-radius: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+            padding: 10px 16px;
+            margin-bottom: 10px;
+        }
+        .search-bar-wrap .search-icon {
+            font-size: 1.2rem;
+            color: #6d7788;
+            margin-right: 8px;
+            user-select: none;
+        }
+        .search-bar-wrap input[type="text"] {
+            border: none;
+            background: transparent;
+            font-size: 1.1rem;
+            flex: 1;
+            outline: none;
+            padding: 8px 6px 8px 0;
+        }
+        .search-tip {
+            color: #6d7788;
+            font-size: 0.95rem;
+            margin: 2px 4px 14px 4px;
+        }
+        .row-flex {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .date-picker {
+            display: flex;
+            align-items: center;
+            background: #f7f9fc;
+            border-radius: 10px;
+            padding: 4px 10px;
+        }
+        .date-picker .calendar-icon { color: #6d7788; margin-right: 6px; }
+        .date-picker input[type="date"] {
+            border: none;
+            background: transparent;
+            font-size: 1rem;
+            outline: none;
+            padding: 6px 0 6px 0;
+        }
+        .results-dropdown {
+            margin-left: auto;
+            background: #f7f9fc;
+            border-radius: 10px;
+            border: none;
+            font-size: 1rem;
+            padding: 8px 12px;
+        }
+        .quick-filters { display: flex; gap: 8px; margin: 10px 0 8px 0; flex-wrap: wrap; }
+        .quick-filter-btn {
+            background: #e7eaf3;
+            color: #374151;
+            border: none;
+            border-radius: 16px;
+            padding: 6px 14px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .quick-filter-btn:hover { background: #d7dcec; }
+        .advanced-toggle {
+            color: #6a6a9a;
+            background: none;
+            border: none;
+            font-size: 0.98rem;
+            cursor: pointer;
+            margin: 6px 0 0 0;
+        }
+        .advanced-section {
+            display: none;
+            margin-top: 10px;
+            background: #f7f9fc;
+            border-radius: 12px;
+            padding: 12px 14px 8px 14px;
+        }
+        .footer-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 14px;
+            font-size: 0.95rem;
+        }
+        .footer-tip { color: #6d7788; }
+        .search-btn {
+            background: linear-gradient(90deg, #5b6dfa 0%, #a16ae8 100%);
+            color: #fff;
+            border: none;
+            border-radius: 22px;
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 10px 28px 10px 20px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(90,110,250,0.15);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .search-btn:hover { filter: brightness(0.97); }
+        .quit-btn {
+            position: fixed;
+            top: 24px;
+            right: 32px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 12px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+            transition: background 0.2s;
+        }
+        .quit-btn:hover {
+            background-color: #b52a37;
+        }
+    /* removed old form layout classes */
+        .email-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        /* Correct modal overlay styling */
+        .email-detail-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+    /* remove old custom modal content styles (using Bootstrap modal instead) */
+    /* Legacy styles below kept for table/results but overridden where needed */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    /* removed generic input/button styles that conflicted with modern design */
+        .page-wrap {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 12px 16px 32px 16px;
+        }
+        .results-container {
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            width: 100%;
+            margin: 0 auto 32px auto;
+            padding: 24px 28px 18px 28px;
+            overflow-x: auto;
+        }
+    .email-table { table-layout: auto; }
+        /* Compact utility columns */
+        .email-table .col-received { white-space: nowrap; }
+        .email-table .col-sim { width: 1%; white-space: nowrap; }
+        .email-table .col-att { width: 1%; white-space: nowrap; }
+        .email-table .col-action { width: 1%; white-space: nowrap; }
+    /* allow wrapping for most cells; keep Received non-wrapping */
+    .email-table td { white-space: normal; overflow: hidden; word-break: break-word; }
+    .email-table td:nth-child(3) { white-space: nowrap; }
+    /* removed unused old email card styles */
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+        .error {
+            color: #dc3545;
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        /* Override legacy generic button/input styles inside our modern card */
+        .main-card .quick-filter-btn,
+        .main-card .advanced-toggle,
+        .main-card .search-btn {
+            border: none !important;
+        }
+        .main-card .quick-filter-btn {
+            background: #e7eaf3 !important;
+            color: #374151 !important;
+            border-radius: 16px !important;
+            padding: 6px 14px !important;
+        }
+        .main-card .quick-filter-btn:hover { background: #d7dcec !important; }
+        .main-card .advanced-toggle { color: #6a6a9a !important; padding: 6px 8px !important; border-radius: 10px; }
+        .main-card .search-btn { border-radius: 22px !important; }
+        .main-card input[type="text"],
+        .main-card input[type="date"] { border: none !important; background: transparent !important; box-shadow: none !important; }
+        .main-card select.results-dropdown { border: none !important; }
+    </style>
+</head>
+<body>
+    <button class="quit-btn" id="quit-button" style="position:fixed; top:16px; right:20px;">Quit Server</button>
+    <div class="page-wrap">
+    <div class="main-card">
+        <form id="search-form" autocomplete="off">
+            <div class="search-bar-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="query" name="query" required placeholder="Search emails, e.g. from:alice subject:invoice..." value="{{ user_prefs.last_search_query }}">
+            </div>
+            <div class="search-tip">Tip: Use <b>from:</b> or <b>subject:</b> for precise search (e.g. <i>from:alice</i> or <i>subject:invoice</i>).</div>
+            <div class="row-flex">
+                <div class="date-picker">
+                    <span class="calendar-icon">📅</span>
+                    <input type="date" id="date-start" name="date_start" value="{{ user_prefs.last_date_start }}">
+                </div>
+                <div class="date-picker">
+                    <span class="calendar-icon">📅</span>
+                    <input type="date" id="date-end" name="date_end" value="{{ user_prefs.last_date_end }}">
+                </div>
+                <select id="top-k" name="top_k" class="results-dropdown">
+                    <option value="10" {% if user_prefs.last_top_k == 10 or not user_prefs.last_top_k %}selected{% endif %}>10 results</option>
+                    <option value="20" {% if user_prefs.last_top_k == 20 %}selected{% endif %}>20 results</option>
+                    <option value="50" {% if user_prefs.last_top_k == 50 %}selected{% endif %}>50 results</option>
+                    <option value="100" {% if user_prefs.last_top_k == 100 %}selected{% endif %}>100 results</option>
+                </select>
+            </div>
+            <div class="quick-filters">
+                <button type="button" class="quick-filter-btn" data-filter="has:attachment">has:attachment</button>
+                <button type="button" class="quick-filter-btn" data-filter="is:unread">is:unread</button>
+                <button type="button" class="quick-filter-btn" data-filter="older_than:1y">older_than:1y</button>
+            </div>
+            <button type="button" class="advanced-toggle" id="toggle-advanced">Advanced &#9660;</button>
+            <div class="advanced-section" id="advanced-section">
+                <div class="form-group">
+                    <input type="text" id="prefix" name="prefix" placeholder="Text to prepend..." value="{{ user_prefs.last_prefix }}">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="suffix" name="suffix" placeholder="Text to append..." value="{{ user_prefs.last_suffix }}">
+                </div>
+            </div>
+            <div class="footer-bar">
+                <span class="footer-tip">Press <b>Enter</b> to search, <b>Esc</b> to clear</span>
+                <button type="submit" class="search-btn">Search Emails <span class="arrow-icon">➡️</span></button>
+            </div>
+        </form>
+    </div>
+
+    <div id="error-message" class="error" style="max-width:1100px; margin: 8px auto;"></div>
+
+    <div id="loading" class="loading" style="max-width:1100px; margin: 8px auto;">
+        <p>Searching emails... Please wait</p>
+    </div>
+    
+        <div class="results-container">
+                <h2>Emails</h2>
+                <div id="results"></div>
+        </div>
+        <!-- Bootstrap Modal -->
+        <div class="modal fade" id="emailModal" tabindex="-1" aria-labelledby="emailModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="emailModalLabel">Email Details</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="email-detail"></div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div> <!-- end .page-wrap -->
+
+    <script>
+
+        // On page load, show all emails in a table, sorted by received_time desc
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchEmailList();
+            // Advanced collapsed by default
+            const adv = document.getElementById('advanced-section');
+            if (adv) adv.style.display = 'none';
+            // Quick filter buttons
+            document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const filter = this.getAttribute('data-filter');
+                    const queryInput = document.getElementById('query');
+                    if (!queryInput.value.includes(filter)) {
+                        if (queryInput.value && !queryInput.value.endsWith(' ')) queryInput.value += ' ';
+                        queryInput.value += filter + ' ';
+                        queryInput.focus();
+                    }
+                });
+            });
+            // Advanced toggle
+            const toggle = document.getElementById('toggle-advanced');
+            if (toggle) {
+                toggle.addEventListener('click', function() {
+                    const adv = document.getElementById('advanced-section');
+                    if (adv.style.display === 'block') {
+                        adv.style.display = 'none';
+                        this.innerHTML = 'Advanced &#9660;';
+                    } else {
+                        adv.style.display = 'block';
+                        this.innerHTML = 'Advanced &#9650;';
+                    }
+                });
+            }
+            // Esc clears query
+            const queryEl = document.getElementById('query');
+            if (queryEl) {
+                queryEl.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') this.value = '';
+                });
+            }
+        });
+
+        function fetchEmailList() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('error-message').style.display = 'none';
+            fetch('/emails')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('loading').style.display = 'none';
+                    if (data.error) {
+                        document.getElementById('error-message').textContent = data.error;
+                        document.getElementById('error-message').style.display = 'block';
+                    } else {
+                        displayEmailTable(data.emails);
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('error-message').textContent = 'An error occurred: ' + error.message;
+                    document.getElementById('error-message').style.display = 'block';
+                });
+        }
+
+        function displayEmailTable(emails) {
+            // Sort by received_time desc (assuming ISO format or sortable string)
+            emails.sort((a, b) => (b.received_time || '').localeCompare(a.received_time || ''));
+        let html = `<table class="table table-hover email-table align-middle">
+                <thead class="table-light"><tr>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Sender</th>
+            <th scope="col" class="col-received">Received</th>
+                    <th scope="col">Preview</th>
+            <th scope="col" class="text-end col-att">Att.</th>
+            <th scope="col" class="text-end col-action">Action</th>
+                </tr></thead><tbody>`;
+        emails.forEach(email => {
+                html += `<tr data-email-id="${email.id}">
+                    <td>${escapeHtml(email.subject)}</td>
+                    <td>${escapeHtml(email.sender)}</td>
+            <td class="col-received">${escapeHtml(email.received_time)}</td>
+                    <td>${escapeHtml(email.content_preview)}</td>
+        <td class="text-end col-att">${Array.isArray(email.attachments) ? email.attachments.length : (email.attachments || 0)}</td>
+        <td class="text-end col-action"><button type="button" class="btn btn-sm btn-primary btn-review" data-email-id="${email.id}">View</button></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('results').innerHTML = html;
+            // Bind Review buttons only (no row click)
+            document.querySelectorAll('.btn-review').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const id = this.getAttribute('data-email-id');
+                    showEmailDetail(id);
+                });
+            });
+        }
+
+        function showEmailDetail(emailId) {
+            fetch(`/email/${emailId}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById('email-detail').innerHTML = `<div class='error'>${escapeHtml(data.error)}</div>`;
+                    } else {
+                        const email = data.email;
+                        document.getElementById('email-detail').innerHTML = `
+                            <h3>${escapeHtml(email.subject)}</h3>
+                            <div><b>From:</b> ${escapeHtml(email.sender_name)} &lt;${escapeHtml(email.sender_email)}&gt;</div>
+                            <div><b>Received:</b> ${escapeHtml(email.received_time)}</div>
+                            <div style='margin:12px 0;'><b>Content:</b><br><div style='white-space:pre-wrap;'>${escapeHtml(email.content)}</div></div>
+                            ${email.attachments && email.attachments.length > 0 ? `<div><b>Attachments:</b> ${escapeHtml(email.attachments.join(', '))}</div>` : ''}
+                        `;
+                    }
+                    const modalEl = document.getElementById('emailModal');
+                    const modal = new bootstrap.Modal(modalEl);
+                    modal.show();
+                });
+        }
+
+        // Search form: if query empty, show all emails; otherwise call /search
+        document.getElementById('search-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            document.getElementById('error-message').style.display = 'none';
+            const queryVal = (document.getElementById('query').value || '').trim();
+            if (!queryVal) {
+                // Just load full list
+                document.getElementById('results').innerHTML = '';
+                fetchEmailList();
+                return;
+            }
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').innerHTML = '';
+            const formData = new FormData(this);
+            fetch('/search', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('loading').style.display = 'none';
+                if (data.error) {
+                    document.getElementById('error-message').textContent = data.error;
+                    document.getElementById('error-message').style.display = 'block';
+                } else {
+                    displaySearchResults(data.results);
+                }
+            })
+            .catch(error => {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('error-message').textContent = 'An error occurred: ' + error.message;
+                document.getElementById('error-message').style.display = 'block';
+            });
+        });
+
+        function displaySearchResults(results) {
+            if (!results || results.length === 0) {
+                document.getElementById('results').innerHTML = '<p>No emails found matching your search criteria.</p>';
+                return;
+            }
+        let html = `<table class="table table-hover email-table align-middle">
+                <thead class="table-light"><tr>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Sender</th>
+            <th scope="col" class="col-received">Received</th>
+                    <th scope="col">Preview</th>
+            <th scope="col" class="col-sim">Similarity</th>
+            <th scope="col" class="text-end col-att">Att.</th>
+            <th scope="col" class="text-end col-action">Action</th>
+                </tr></thead><tbody>`;
+            results.forEach(email => {
+                html += `<tr data-email-id="${email.id}">
+                    <td>${escapeHtml(email.subject)}</td>
+                    <td>${escapeHtml(email.sender)}</td>
+                    <td class="col-received">${escapeHtml(email.received_time)}</td>
+                    <td>${escapeHtml(email.content_preview)}</td>
+                    <td class="col-sim">${email.similarity}</td>
+                    <td class="text-end col-att">${Array.isArray(email.attachments) ? email.attachments.length : (email.attachments || 0)}</td>
+                    <td class="text-end col-action"><button type="button" class="btn btn-sm btn-primary btn-review" data-email-id="${email.id}">View</button></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('results').innerHTML = html;
+            // Bind Review buttons only (no row click)
+            document.querySelectorAll('.btn-review').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const id = this.getAttribute('data-email-id');
+                    showEmailDetail(id);
+                });
+            });
+        }
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Add event listener for quit button (run on page load)
+        document.getElementById('quit-button').addEventListener('click', function() {
+            if (confirm('Are you sure you want to quit the server?')) {
+                fetch('/quit', {
+                    method: 'POST'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    alert(data.message);
+                    // Optionally close the window/tab
+                    window.close();
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error shutting down server: ' + error.message);
+                });
+            }
+        });
+    </script>
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

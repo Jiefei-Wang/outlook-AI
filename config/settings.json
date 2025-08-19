@@ -1,0 +1,32 @@
+{
+  "ollama": {
+    "base_url": "http://localhost:11434",
+    "model": "nomic-embed-text",
+    "auto_pull_models": true,
+    "timeout": 30
+  },
+  "storage": {
+    "data_directory": "./data",
+    "email_file": "./data/emails.json",
+    "embedding_directory": "./data/embeddings",
+    "attachment_directory": "./data/attachments",
+    "index_directory": "./data/indexes"
+  },
+  "search": {
+    "default_date_range": 30,
+    "prefix_text": "",
+    "suffix_text": ""
+  },
+  "ui": {
+    "theme": "light",
+    "results_per_page": 20
+  },
+  "user_preferences": {
+    "last_search_query": "from: Suresh",
+    "last_date_start": "",
+    "last_date_end": "",
+    "last_prefix": "",
+    "last_suffix": "",
+    "last_top_k": 10
+  }
+}
